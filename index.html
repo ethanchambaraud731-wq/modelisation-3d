@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market Analysis Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>Market Analysis Dashboard</h1>
+            <p class="subtitle">Advanced 3D Visualization of Order Flow Pressure and Volatility Analysis (4 Graphs)</p>
+        </header>
+
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <div class="controls-grid">
+                <div class="control-group">
+                    <label for="ticker">
+                        <span class="label-icon">T</span> Asset Symbol
+                    </label>
+                    <div class="search-wrapper">
+                        <div class="search-input-container">
+                            <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <path d="m21 21-4.35-4.35"></path>
+                            </svg>
+                            <input type="text" id="ticker" value="AAPL" placeholder="Symbol, ISIN or CUSIP" autocomplete="off">
+                            <button class="clear-search hidden" id="clear-ticker">×</button>
+                        </div>
+                        <div class="search-dropdown hidden" id="search-dropdown">
+                            <div class="search-categories">
+                                <button class="category-btn active" data-category="all">All</button>
+                                <button class="category-btn" data-category="stocks">Stocks</button>
+                                <button class="category-btn" data-category="crypto">Crypto</button>
+                                <button class="category-btn" data-category="forex">Forex</button>
+                                <button class="category-btn" data-category="indices">Indices</button>
+                            </div>
+                            <div class="search-results" id="search-results">
+                                <!-- Results will be populated here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label for="period">
+                        <span class="label-icon">P</span> Time Period
+                    </label>
+                    <select id="period">
+                        <option value="1d" selected>1 Day</option>
+                        <option value="5d">5 Days</option>
+                        <option value="1mo">1 Month</option>
+                        <option value="3mo">3 Months</option>
+                        <option value="6mo">6 Months</option>
+                        <option value="1y">1 Year</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="interval">
+                        <span class="label-icon">I</span> Time Interval
+                    </label>
+                    <select id="interval">
+                        <option value="1m">1 Minute</option>
+                        <option value="2m">2 Minutes</option>
+                        <option value="5m" selected>5 Minutes</option>
+                        <option value="15m">15 Minutes</option>
+                        <option value="30m">30 Minutes</option>
+                        <option value="1h">1 Hour</option>
+                        <option value="1d">1 Day</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="smooth">
+                        <span class="label-icon">S</span> Smoothing: <span id="smooth-value">0.3</span>
+                    </label>
+                    <input type="range" id="smooth" min="0" max="2.5" step="0.1" value="0.3">
+                    <div class="smooth-labels">
+                        <span>None</span>
+                        <span>Minimal</span>
+                        <span>Light</span>
+                        <span>Strong</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button id="analyze-btn" class="btn btn-primary">
+                    <span class="btn-icon">▶</span> Run Analysis
+                </button>
+                <button id="export-btn" class="btn btn-secondary" disabled>
+                    <span class="btn-icon">↓</span> Export HTML
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <p>Processing analysis... Downloading and analyzing market data</p>
+        </div>
+
+        <!-- Statistics Panel -->
+        <div id="stats-panel" class="stats-panel hidden">
+            <h3>Analysis Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span class="stat-label">Asset</span>
+                    <span class="stat-value" id="stat-asset">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Data Points</span>
+                    <span class="stat-value" id="stat-points">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Price Range</span>
+                    <span class="stat-value" id="stat-price-range">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Avg Volatility</span>
+                    <span class="stat-value" id="stat-vol-mean">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Max Volatility</span>
+                    <span class="stat-value" id="stat-vol-max">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Pressure Resolution</span>
+                    <span class="stat-value" id="stat-resolution">-</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Market Insights Panel -->
+        <div id="insights-panel" class="insights-panel hidden">
+            <div class="insights-header">
+                <h3> Market Insights & Analysis</h3>
+                <p class="insights-subtitle">AI-powered interpretation of market dynamics and correlations</p>
+            </div>
+            <div id="insights-container" class="insights-container">
+                <!-- Insights will be populated here -->
+            </div>
+            
+            <!-- Analysis Guides -->
+            <div class="analysis-guides">
+                <button class="guide-toggle" id="guide-toggle">
+                    <span class="guide-icon"></span>
+                    <span class="guide-text">Show Interpretation Guide</span>
+                </button>
+                
+                <div id="interpretation-guide" class="interpretation-guide hidden">
+                    <!-- Critical Disclaimer -->
+                    <div class="guide-section" style="border: 2px solid #ff6b6b; background: rgba(255, 107, 107, 0.1); padding: 15px; margin-bottom: 20px;">
+                        <h4 style="color: #ff6b6b;"> Important: These Charts Do Not Generate Trading Signals</h4>
+                        <div class="guide-content">
+                            <p><strong>This dashboard visualizes market regimes and risk conditions.</strong> It does not provide buy/sell signals. Interpretation must be contextual and regime-aware. Order flow pressure and volatility metrics require additional confirmation and context before any trading decision.</p>
+                            <p><em>Market microstructure is complex: high pressure can indicate trend continuation, exhaustion, absorption, or manipulation depending on regime. Always combine with other analysis frameworks.</em></p>
+                        </div>
+                    </div>
+                    
+                    <div class="guide-section">
+                        <h4> Understanding the Color Scales</h4>
+                        <div class="guide-content">
+                            <div class="color-legend">
+                                <div class="legend-item">
+                                    <div class="legend-color" style="background: linear-gradient(90deg, #440154, #31688e, #35b779, #fde724);"></div>
+                                    <div class="legend-label">Viridis Scale: Purple (Low) → Yellow (High)</div>
+                                </div>
+                            </div>
+                            <p><strong>Pressure Map:</strong> Purple = Strong selling flow, Yellow = Strong buying flow, Green = Balanced flow</p>
+                            <p><strong>Volatility Surfaces:</strong> Purple = Low volatility (stable regime), Yellow = High volatility (uncertain regime)</p>
+                            <p><em>Note: Color intensity indicates magnitude, not direction or quality. High values are not inherently bullish or bearish.</em></p>
+                        </div>
+                    </div>
+                    
+                    <div class="guide-section">
+                        <h4> Regime Relationships (Context-Dependent)</h4>
+                        <div class="guide-content">
+                            <p><strong>Pressure & Volatility:</strong> High pressure <em>may</em> precede volatility expansion when liquidity cannot absorb the flow. In controlled regimes, pressure can build without volatility increase (institutional accumulation/distribution).</p>
+                            <p><strong>Price Extremes & Volatility:</strong> Price highs/lows <em>can</em> coincide with volatility peaks, but may also occur after volatility has declined (mature trends). Context matters.</p>
+                            <p><strong>Decoupled Metrics:</strong> When pressure and volatility don't correlate, this may indicate external factors (news, macro events) dominating order flow, or controlled institutional activity.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="guide-section">
+                        <h4> Order Flow Pressure Context</h4>
+                        <div class="guide-content">
+                            <ul>
+                                <li><strong>-1.0 to -0.5:</strong> Extreme selling flow. Requires confirmation from price response and volatility. Can indicate capitulation or controlled distribution.</li>
+                                <li><strong>-0.5 to -0.2:</strong> Moderate selling flow. Monitor for acceleration or absorption.</li>
+                                <li><strong>-0.2 to +0.2:</strong> Balanced flow. Market equilibrium or low conviction.</li>
+                                <li><strong>+0.2 to +0.5:</strong> Moderate buying flow. Monitor for sustainability and volume profile.</li>
+                                <li><strong>+0.5 to +1.0:</strong> Extreme buying flow. Requires confirmation from volatility and price action. Can indicate strong demand or potential exhaustion/trap.</li>
+                            </ul>
+                            <p><em>Key principle: Pressure describes flow direction, not outcome. Interpretation depends on liquidity regime, market structure, and broader context.</em></p>
+                        </div>
+                    </div>
+                    
+                    <div class="guide-section">
+                        <h4> Volatility Regime Classification</h4>
+                        <div class="guide-content">
+                            <ul>
+                                <li><strong>&lt; 15%:</strong> Low volatility regime - Stable conditions, lower risk estimates, but potential for regime shift.</li>
+                                <li><strong>15% - 30%:</strong> Moderate volatility regime - Normal market conditions, standard risk parameters.</li>
+                                <li><strong>&gt; 30%:</strong> High volatility regime - Elevated risk, wider price distributions, increased uncertainty.</li>
+                            </ul>
+                            <p><strong>Risk Management Note:</strong> Volatility regimes inform position sizing and stop placement, but do not dictate direction. High volatility environments require tighter risk controls regardless of market bias.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="guide-section">
+                        <h4> Correlation Regimes (Advanced)</h4>
+                        <div class="guide-content">
+                            <p><strong>Strong Positive (r &gt; 0.5):</strong> Pressure and volatility move together. Suggests responsive market where flow creates uncertainty. Typical in discovery phases or fragmented liquidity.</p>
+                            <p><strong>Weak Correlation (|r| &lt; 0.2):</strong> Pressure and volatility are decoupled. May indicate controlled institutional activity, external drivers dominating, or regime transition. Requires additional context analysis.</p>
+                            <p><strong>Negative Correlation (r &lt; -0.3):</strong> High pressure with low volatility OR low pressure with high volatility. Can suggest either controlled directional flow, absorption dynamics, or conflicting market forces. Additional regime analysis required—this is NOT automatically bullish or bearish.</p>
+                            <p><em>Critical: Correlation describes relationship, not causation. Same correlation can have opposite implications depending on market regime, liquidity conditions, and order book structure.</em></p>
+                        </div>
+                    </div>
+                    
+                    <div class="guide-section">
+                        <h4> Professional Interpretation Framework</h4>
+                        <div class="guide-content">
+                            <p><strong>Step 1:</strong> Identify current volatility regime (low/moderate/high).</p>
+                            <p><strong>Step 2:</strong> Assess order flow pressure magnitude and persistence.</p>
+                            <p><strong>Step 3:</strong> Examine correlation structure between pressure and volatility.</p>
+                            <p><strong>Step 4:</strong> Contextualize with price action, volume profile, and time-of-day.</p>
+                            <p><strong>Step 5:</strong> Formulate regime hypothesis, do not jump to directional conclusion.</p>
+                            <p><strong>Step 6:</strong> Seek confirmation from independent analysis before any trading decision.</p>
+                            <p><em>Remember: This tool visualizes market states. Trading decisions require combining multiple independent frameworks, risk management rules, and market context.</em></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visualization Container -->
+        <div id="viz-container" class="viz-container hidden">
+            <div class="viz-header">
+                <h2>3D Visualizations</h2>
+                <p class="viz-subtitle">Use your mouse to rotate, zoom, and explore each chart independently</p>
+            </div>
+            
+            <div class="graphs-container graphs-grid-2x2">
+                <!-- Graph 1: Pressure Surface -->
+                <div class="graph-wrapper" id="graph-1">
+                    <div class="graph-header">
+                        <h3 class="graph-title">Order Flow Pressure Map</h3>
+                        <span class="graph-number">1</span>
+                    </div>
+                    <div id="pressure-graph" class="graph"></div>
+                </div>
+                
+                <!-- Graph 2: Volatility Scatter -->
+                <div class="graph-wrapper" id="graph-2">
+                    <div class="graph-header">
+                        <h3 class="graph-title">Price-Volatility Scatter Plot</h3>
+                        <span class="graph-number">2</span>
+                    </div>
+                    <div id="scatter-graph" class="graph"></div>
+                </div>
+                
+                <!-- Graph 3: Volatility Surface -->
+                <div class="graph-wrapper" id="graph-3">
+                    <div class="graph-header">
+                        <h3 class="graph-title">Volatility Surface</h3>
+                        <span class="graph-number">3</span>
+                    </div>
+                    <div id="surface-graph" class="graph"></div>
+                </div>
+                
+                <!-- Graph 4: Pressure-Conditioned Volatility -->
+                <div class="graph-wrapper" id="graph-4">
+                    <div class="graph-header">
+                        <h3 class="graph-title">Pressure-Conditioned Volatility</h3>
+                        <span class="graph-number">4</span>
+                    </div>
+                    <div id="pressure-vol-graph" class="graph"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error-message" class="error-message hidden"></div>
+
+        <!-- Scroll to Top Button -->
+        <button id="scroll-top" class="scroll-top">↑</button>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Market Analysis Dashboard - Professional Web Interface for Financial Market Analysis (4 Graphs)</p>
+            <p class="footer-note">Tip: Use fullscreen mode for the best viewing experience</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
